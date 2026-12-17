@@ -12,6 +12,8 @@ export interface ModelInfo {
   label: string
   capabilities: ModelCapabilities
   override?: Partial<ModelCapabilities>
+  /** Added by hand in Settings → Models; survives "Refresh models". */
+  manual?: boolean
 }
 
 export interface ProviderConfig {
