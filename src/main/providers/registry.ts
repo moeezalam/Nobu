@@ -117,10 +117,15 @@ export class ProviderRegistry {
     }
   }
 
-  private async getJson(p: ProviderConfig, url: string, headers: Record<string, string>): Promise<unknown> {
+  private async getJson(p: ProviderConfig, url: string, headers: Record<string, string>, body?: unknown): Promise<unknown> {
     let res: Response
     try {
-      res = await this.fetch(url, { headers, signal: AbortSignal.timeout(10_000) })
+      res = await this.fetch(
+        url,
+        body === undefined
+          ? { headers, signal: AbortSignal.timeout(10_000) }
+          : { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10_000) }
+      )
     } catch (err) {
       const base = p.baseURL ? trimSlash(p.baseURL) : new URL(url).origin
       const detail = err instanceof Error ? ((err.cause as Error | undefined)?.message ?? err.message) : String(err)
@@ -146,8 +151,10 @@ export class ProviderRegistry {
       case 'mock':
         return MOCK_PROVIDER.models
       case 'ollama': {
-        const body = (await this.getJson(p, `${trimSlash(p.baseURL ?? '')}/api/tags`, {})) as { models?: { name: string }[] }
-        return (body.models ?? []).map((m) => this.info(p, m.name))
+        const base = trimSlash(p.baseURL ?? '')
+        const body = (await this.getJson(p, `${base}/api/tags`, {})) as { models?: { name: string }[] }
+        const described = await Promise.all((body.models ?? []).map((m) => this.describeOllamaModel(p, base, m.name)))
+        return described.filter((m): m is ModelInfo => m !== null)
       }
       case 'anthropic': {
         const body = (await this.getJson(p, `${ANTHROPIC_BASE}/models?limit=1000`, {
@@ -196,6 +203,36 @@ export class ProviderRegistry {
           if (m.context_length) extra.contextWindow = m.context_length
           return this.info(p, m.id, m.name ?? m.id, extra)
         })
+      }
+    }
+  }
+
+  /**
+   * Ollama reports each model's abilities via POST /api/show (`capabilities`: completion, vision,
+   * tools, thinking, embedding…). Embedding-only models are dropped; if the call fails, the
+   * built-in catalog guesses from the name.
+   */
+  private async describeOllamaModel(p: ProviderConfig, base: string, name: string): Promise<ModelInfo | null> {
+    let shown: { capabilities?: string[]; model_info?: Record<string, unknown> }
+    try {
+      shown = (await this.getJson(p, `${base}/api/show`, {}, { model: name })) as typeof shown
+    } catch {
+      return this.info(p, name)
+    }
+    const caps = shown.capabilities
+    if (!Array.isArray(caps)) return this.info(p, name)
+    if (!caps.includes('completion')) return null
+    const info = shown.model_info ?? {}
+    const arch = info['general.architecture']
+    const context = typeof arch === 'string' ? info[`${arch}.context_length`] : undefined
+    return {
+      id: name,
+      label: name,
+      capabilities: {
+        vision: caps.includes('vision'),
+        tools: caps.includes('tools'),
+        reasoning: caps.includes('thinking'),
+        ...(typeof context === 'number' ? { contextWindow: context } : {})
       }
     }
   }

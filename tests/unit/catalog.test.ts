@@ -12,6 +12,7 @@ const cases: [ProviderKind, string, Pick<ModelCapabilities, 'vision' | 'tools' |
   ['google', 'gemini-2.5-flash', caps(true, true, true)],
   ['ollama', 'llama3.2:3b', caps(false, true, false)],
   ['ollama', 'llava:7b', caps(true, false, false)],
+  ['ollama', 'gemma4:e4b', caps(true, true, true)],
   ['openai-compatible', 'some-unknown-model', caps(false, false, false)]
 ]
 

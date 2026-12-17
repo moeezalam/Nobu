@@ -43,15 +43,36 @@ afterEach(async () => {
 })
 
 describe('ProviderRegistry', () => {
-  test('lists Ollama models from /api/tags with catalog capabilities', async () => {
-    const seen: string[] = []
-    const r = registry(async (url) => {
-      seen.push(url)
-      return json({ models: [{ name: 'llama3.2:3b' }] })
+  test('lists Ollama models with the abilities Ollama reports for each', async () => {
+    const shown: string[] = []
+    const r = registry(async (url, init) => {
+      if (url.endsWith('/api/tags')) return json({ models: [{ name: 'gemma4:e4b' }, { name: 'nomic-embed-text' }] })
+      if (url.endsWith('/api/show')) {
+        const model = JSON.parse(String(init?.body)).model as string
+        shown.push(model)
+        if (model === 'gemma4:e4b') {
+          return json({
+            capabilities: ['completion', 'vision', 'tools', 'thinking'],
+            model_info: { 'general.architecture': 'gemma4', 'gemma4.context_length': 131072 }
+          })
+        }
+        return json({ capabilities: ['embedding'] })
+      }
+      throw new Error(`unexpected ${url}`)
     })
     const models = await r.listRemoteModels('ollama')
-    expect(seen).toEqual(['http://localhost:11434/api/tags'])
-    expect(models).toHaveLength(1)
+    expect(shown.sort()).toEqual(['gemma4:e4b', 'nomic-embed-text'])
+    // Embedding-only models can't chat, so they are left out of the list.
+    expect(models.map((m) => m.id)).toEqual(['gemma4:e4b'])
+    expect(models[0]!.capabilities).toEqual({ vision: true, tools: true, reasoning: true, contextWindow: 131072 })
+  })
+
+  test('if Ollama cannot describe a model, the built-in list is used', async () => {
+    const r = registry(async (url) => {
+      if (url.endsWith('/api/tags')) return json({ models: [{ name: 'llama3.2:3b' }] })
+      return json({ error: 'boom' }, 500)
+    })
+    const models = await r.listRemoteModels('ollama')
     expect(models[0]).toMatchObject({ id: 'llama3.2:3b', capabilities: { tools: true, vision: false } })
   })
 
