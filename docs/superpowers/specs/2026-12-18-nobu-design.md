@@ -37,8 +37,8 @@ open source.
 ## 3. Non-goals (v1)
 
 - Accounts, sign-in, billing, usage pages, cloud sync, teams/orgs.
-- Cowork mode, browser pane, git worktrees, PR/CI monitoring, scheduled
-  tasks, side sessions, publishing/sharing artifacts online, voice mode,
+- Cowork mode, browser pane, git worktrees, PR/CI monitoring, side
+  sessions, publishing/sharing artifacts online, voice mode,
   desktop extensions (.mcpb/.dxt), mobile apps. (Later phases; confirmed
   out of v1 by user 2026-12-18.)
 - Image generation.
@@ -210,6 +210,54 @@ Order, top to bottom:
 - Results shown as a tool card with source links; citations rendered as
   numbered links in the reply.
 
+### 7.13 Additions requested 2026-12-18 (from user screenshots)
+Composer "+" menu (replaces the paperclip button), items appear as their
+phase ships:
+- **Add files or photos** (Ctrl+U) — existing attachment flow. Phase 1.
+- **Add folder** — Chat: attach every supported text file in a folder
+  (respecting `.gitignore`, total cap 1 MB, list of skipped files shown).
+  Code mode: set the session folder (7.9). Phase 4.
+- **Slash commands** — typing `/` in an empty composer, or this item, opens a
+  filterable list. Built-ins: `/new`, `/model`, `/style`, `/instructions`.
+  User commands: name, description, prompt template with `$ARGUMENTS`,
+  stored as markdown files in `commands/`; managed in Settings → Commands.
+  Phase 2.
+- **Plugins ›** — submenu to enable/disable installed plugins for this chat.
+  Phase 3.
+- **Permission mode ›** — how tool calls are approved in this chat:
+  **Ask** (every call), **Auto** (read-only tools run, anything that writes
+  or sends asks), **Allow all** (no prompts, warning styling). Code mode adds
+  **Plan** (read-only). Phase 3 (connectors), extended in Phase 4.
+
+Sidebar (order as in the reference): **+ New**, **Search**, **Projects**,
+**Your library**, **Scheduled**, **Plugins**, **More ›** (popover).
+- **Projects** — 7.5. Phase 2.
+- **Your library** — grid of everything the user made or attached across
+  chats: artifacts (Phase 5) and uploaded files (Phase 2), searchable,
+  filter by type, click opens the source chat. Phase 2 (files) + 5.
+- **Scheduled** — scheduled prompts: name, prompt, model, schedule
+  (once at a time / hourly / daily at HH:MM / weekdays / weekly), enabled
+  connectors. Each run creates or continues a chat marked "Scheduled".
+  Runs while Nobu is running; closing the window keeps Nobu in the tray so
+  schedules keep working (option "Keep running in tray", default on);
+  missed runs while the PC was off run once on next start. Phase 6.
+- **Plugins** — page listing installed plugins. A plugin is a folder (local
+  path or `git clone` of a GitHub URL) with `nobu-plugin.json` bundling any
+  of: slash commands, skills (instruction files the model can load on
+  demand), MCP connectors. Install shows exactly what it adds and asks
+  before enabling connectors (they run local programs). No hosted
+  marketplace; a plain JSON index URL can be added as a "source". Phase 3.
+- **More › Edit sidebar…** — dialog to show/hide and reorder the sidebar
+  items above. Phase 2 (when the first optional item, Projects, exists).
+- **More › Explore** — the reference app's gallery is Anthropic-hosted
+  content and cannot be copied. Nobu instead ships **Templates**: a local,
+  community-editable gallery of starter prompts and project setups
+  (JSON files in the repo). Phase 6. (Builder's call; user may drop it.)
+- **Workspace switcher** (bottom-left name with chevron in the reference) —
+  Nobu has no accounts; equivalent is local **workspaces**: separate data
+  folders (e.g. "Personal", "Work"), each with its own chats, projects,
+  settings and keys; switch from the bottom menu. Phase 6.
+
 ### 7.10 Settings (full-page, left nav)
 | Section | Contents |
 |---|---|
@@ -303,12 +351,16 @@ Order, top to bottom:
    picker, providers & keys, Appearance/General/Models settings, themes,
    tokens, fonts, persistence.
 2. **Instructions + projects + memory + styles**: prompt assembly 7.6,
-   projects 7.5, memory 7.7, writing styles, Capabilities/Memory settings.
-3. **Connectors + web**: MCP stdio + HTTP, approvals, web search/fetch
-   (7.12), Connectors/Developer settings. (3b: OAuth for remote servers.)
-4. **Code mode**: folder select, tools, permission modes, diffs, task list,
-   terminal pane, Code settings, keyboard shortcuts, Data settings.
-5. **Artifact previews** (7.11).
+   projects 7.5, memory 7.7, writing styles, slash commands, Your library
+   (files), Edit sidebar, Capabilities/Memory/Commands settings.
+3. **Connectors + web + plugins**: MCP stdio + HTTP, permission modes
+   (Ask/Auto/Allow all), web search/fetch (7.12), plugins (7.13),
+   Connectors/Plugins/Developer settings. (3b: OAuth for remote servers.)
+4. **Code mode**: folder select ("Add folder"), tools, permission modes,
+   diffs, task list, terminal pane, Code settings, keyboard shortcuts, Data
+   settings.
+5. **Artifact previews** (7.11) + artifacts in Your library.
+6. **Scheduled + workspaces + Templates** (7.13).
 
 ## 11. Testing
 
