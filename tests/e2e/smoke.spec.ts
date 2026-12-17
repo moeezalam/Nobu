@@ -21,7 +21,10 @@ test.beforeAll(() => {
 })
 
 test.afterAll(() => {
-  rmSync(dataDir, { recursive: true, force: true })
+  // Windows may still hold files for a moment after the app exits; a leftover temp folder is harmless.
+  try {
+    rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  } catch {}
 })
 
 test('chat with the mock model, persist, theme, settings, retry', async () => {
@@ -67,6 +70,20 @@ test('chat with the mock model, persist, theme, settings, retry', async () => {
     await win.evaluate((p) => (location.hash = `#/settings/${p}`), path)
     await expect(win.getByRole('heading', { level: 1, name: heading })).toBeVisible()
   }
+
+  // 7. The window can't be navigated away from the app (e.g. a file dropped onto it).
+  // Checked through the main process: Playwright keeps waiting on a navigation the app cancelled.
+  const before = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.getURL())
+  await win.evaluate(() => {
+    location.href = 'file:///C:/Windows/win.ini'
+  })
+  await new Promise((r) => setTimeout(r, 800))
+  const after = await app.evaluate(async ({ BrowserWindow }) => {
+    const wc = BrowserWindow.getAllWindows()[0]!.webContents
+    return { url: wc.getURL(), text: String(await wc.executeJavaScript('document.body.innerText')) }
+  })
+  expect(after.url).toBe(before)
+  expect(after.text).toContain('Models')
 
   await app.close()
 })

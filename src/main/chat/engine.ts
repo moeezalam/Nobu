@@ -49,6 +49,8 @@ export function fallbackTitle(userText: string): string {
 
 export class ChatEngine {
   private readonly runs = new Map<string, Run>()
+  /** Title naming runs after the reply slot is released, so it never blocks the next message. */
+  private readonly titles = new Map<string, Promise<void>>()
   private readonly persistEveryMs: number
   private readonly readFile: (p: string) => Promise<Uint8Array>
   private readonly log: (msg: string) => void
@@ -109,8 +111,15 @@ export class ChatEngine {
     this.runs.get(chatId)?.controller.abort()
   }
 
-  idle(chatId: string): Promise<void> {
+  /** Resolves once the current reply (if any) is finished and saved. */
+  replyIdle(chatId: string): Promise<void> {
     return this.runs.get(chatId)?.done ?? Promise.resolve()
+  }
+
+  /** Resolves once the reply and any background title naming for this chat are done. */
+  async idle(chatId: string): Promise<void> {
+    await this.replyIdle(chatId)
+    await this.titles.get(chatId)
   }
 
   private placeholder(parentId: string, modelRef: ModelRef, createdAt: number): Message {
@@ -133,8 +142,23 @@ export class ChatEngine {
 
   private start(chat: Chat, assistant: Message, slot: { controller: AbortController; finish: () => void }): void {
     void this.run(chat, assistant, slot.controller)
-      .catch((err) => this.log(`Reply failed unexpectedly: ${errorMessage(err)}`))
-      .finally(slot.finish)
+      .catch((err) => {
+        this.log(`Reply failed unexpectedly: ${errorMessage(err)}`)
+        return false
+      })
+      .then((succeeded) => {
+        slot.finish()
+        if (succeeded) this.startTitle(chat.id, assistant)
+      })
+  }
+
+  private startTitle(chatId: string, reply: Message): void {
+    const job = this.nameChat(chatId, reply, reply.modelRef!)
+      .catch((err) => this.log(`Naming chat failed: ${errorMessage(err)}`))
+      .finally(() => {
+        if (this.titles.get(chatId) === job) this.titles.delete(chatId)
+      })
+    this.titles.set(chatId, job)
   }
 
   private persist(chatId: string, msg: Message): Promise<void> {
@@ -151,7 +175,8 @@ export class ChatEngine {
       )
   }
 
-  private async run(chat: Chat, msg: Message, controller: AbortController): Promise<void> {
+  /** Streams one reply; resolves true when it finished normally (so the chat can be named). */
+  private async run(chat: Chat, msg: Message, controller: AbortController): Promise<boolean> {
     const ids = { chatId: chat.id, messageId: msg.id }
     const ref = msg.modelRef!
     let text: { type: 'text'; text: string } | null = null
@@ -203,10 +228,8 @@ export class ChatEngine {
     await this.persist(chat.id, msg)
     if (msg.status === 'error') this.deps.emit({ ...ids, type: 'error', message: msg.error ?? 'Unknown error' })
     else if (msg.status === 'stopped') this.deps.emit({ ...ids, type: 'stopped' })
-    else {
-      this.deps.emit({ ...ids, type: 'done' })
-      await this.nameChat(chat.id, msg, ref)
-    }
+    else this.deps.emit({ ...ids, type: 'done' })
+    return msg.status === 'done'
   }
 
   private async nameChat(chatId: string, reply: Message, ref: ModelRef): Promise<void> {

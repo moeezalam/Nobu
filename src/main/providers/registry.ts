@@ -41,6 +41,16 @@ export function mergeModels(existing: ModelInfo[], fetched: ModelInfo[]): ModelI
   return [...merged, ...existing.filter((m) => m.manual && !fetchedIds.has(m.id))]
 }
 
+export const AUTO_REFRESH_EVERY_MS = 5 * 60_000
+
+/** Providers whose model list should be fetched automatically: enabled, usable, still empty, not tried recently. */
+export function autoRefreshTargets(views: ProviderView[], lastTried: Map<string, number>, now: number): string[] {
+  return views
+    .filter((p) => p.enabled && p.kind !== 'mock' && p.models.length === 0 && (!p.needsKey || p.hasKey))
+    .filter((p) => now - (lastTried.get(p.id) ?? -Infinity) >= AUTO_REFRESH_EVERY_MS)
+    .map((p) => p.id)
+}
+
 function trimSlash(url: string): string {
   return url.replace(/\/+$/, '')
 }
@@ -110,7 +120,7 @@ export class ProviderRegistry {
   private async getJson(p: ProviderConfig, url: string, headers: Record<string, string>): Promise<unknown> {
     let res: Response
     try {
-      res = await this.fetch(url, { headers })
+      res = await this.fetch(url, { headers, signal: AbortSignal.timeout(10_000) })
     } catch (err) {
       const base = p.baseURL ? trimSlash(p.baseURL) : new URL(url).origin
       const detail = err instanceof Error ? ((err.cause as Error | undefined)?.message ?? err.message) : String(err)

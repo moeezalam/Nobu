@@ -2,9 +2,9 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
-import type { ModelInfo } from '@shared/types'
+import type { ModelInfo, ProviderView } from '@shared/types'
 import { dataPaths } from '../../src/main/paths'
-import { mergeModels, ProviderRegistry } from '../../src/main/providers/registry'
+import { autoRefreshTargets, mergeModels, ProviderRegistry } from '../../src/main/providers/registry'
 import { SecretStore, type Encryptor } from '../../src/main/secrets'
 import { SettingsStore } from '../../src/main/store/settings-store'
 
@@ -119,5 +119,36 @@ describe('mergeModels', () => {
   test('keeps manually added models that the server did not list', () => {
     const merged = mergeModels([m('mine', { manual: true }), m('gone')], [m('a')])
     expect(merged.map((x) => x.id)).toEqual(['a', 'mine'])
+  })
+})
+
+describe('autoRefreshTargets', () => {
+  const view = (id: string, extra: Partial<ProviderView> = {}): ProviderView => ({
+    id,
+    kind: 'ollama',
+    name: id,
+    enabled: true,
+    models: [],
+    hasKey: false,
+    needsKey: false,
+    ...extra
+  })
+  const model = { id: 'm', label: 'm', capabilities: { vision: false, tools: false, reasoning: false } }
+
+  test('picks enabled, ready providers that have no models yet', () => {
+    const views = [
+      view('ollama'),
+      view('openai', { kind: 'openai', needsKey: true, hasKey: true }),
+      view('anthropic', { kind: 'anthropic', needsKey: true, hasKey: false }),
+      view('google', { kind: 'google', enabled: false, needsKey: true, hasKey: true }),
+      view('lmstudio', { models: [model] })
+    ]
+    expect(autoRefreshTargets(views, new Map(), 1_000_000)).toEqual(['ollama', 'openai'])
+  })
+
+  test('does not retry a provider tried in the last five minutes', () => {
+    const tried = new Map([['ollama', 1_000_000 - 60_000]])
+    expect(autoRefreshTargets([view('ollama')], tried, 1_000_000)).toEqual([])
+    expect(autoRefreshTargets([view('ollama')], tried, 1_000_000 + 5 * 60_000)).toEqual(['ollama'])
   })
 })

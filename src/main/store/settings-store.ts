@@ -1,7 +1,7 @@
 import type { DeepPartial, ProviderConfig, Settings } from '@shared/types'
 import type { DataPaths } from '../paths'
 import { defaultProviders } from '../providers/defaults'
-import { readJson, writeJsonAtomic } from './json-file'
+import { readJson, writeJsonAtomic, WriteQueue } from './json-file'
 
 export function defaultSettings(): Settings {
   return {
@@ -33,6 +33,7 @@ export function deepMerge<T>(base: T, patch: unknown): T {
 
 export class SettingsStore {
   private cache: Settings | null = null
+  private readonly queue = new WriteQueue()
 
   constructor(private readonly paths: DataPaths) {}
 
@@ -44,11 +45,14 @@ export class SettingsStore {
     return structuredClone(this.cache)
   }
 
-  async update(patch: DeepPartial<Settings>): Promise<Settings> {
-    const next = deepMerge(await this.get(), patch)
-    await writeJsonAtomic(this.paths.settings, next)
-    this.cache = next
-    return structuredClone(next)
+  /** Updates are queued so two concurrent patches both land. */
+  update(patch: DeepPartial<Settings>): Promise<Settings> {
+    return this.queue.run(async () => {
+      const next = deepMerge(await this.get(), patch)
+      await writeJsonAtomic(this.paths.settings, next)
+      this.cache = next
+      return structuredClone(next)
+    })
   }
 
   async setProviders(providers: ProviderConfig[]): Promise<Settings> {

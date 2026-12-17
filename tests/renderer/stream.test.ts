@@ -34,6 +34,15 @@ describe('useStream', () => {
     )
   })
 
+  test('text deltas alone do not change the version map (no chat-list reloads per frame)', async () => {
+    const before = useStream.getState().version
+    send({ ...ids, type: 'text-delta', text: 'a' })
+    await vi.waitFor(() => expect(useStream.getState().live['m1']?.text).toBe('a'))
+    send({ ...ids, type: 'text-delta', text: 'b' })
+    await vi.waitFor(() => expect(useStream.getState().live['m1']?.text).toBe('ab'))
+    expect(useStream.getState().version).toBe(before)
+  })
+
   test('finishing a reply bumps the chat version so views reload', async () => {
     const before = useStream.getState().version['c1'] ?? 0
     send({ ...ids, type: 'stopped' })

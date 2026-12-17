@@ -1,4 +1,4 @@
-import { readJson, writeJsonAtomic } from './store/json-file'
+import { readJson, writeJsonAtomic, WriteQueue } from './store/json-file'
 
 export interface Encryptor {
   isAvailable(): boolean
@@ -10,6 +10,8 @@ type SecretFile = Record<string, string>
 
 /** Values are encrypted (OS keychain-backed via Electron safeStorage) before touching disk. */
 export class SecretStore {
+  private readonly queue = new WriteQueue()
+
   constructor(
     private readonly file: string,
     private readonly enc: Encryptor
@@ -29,16 +31,19 @@ export class SecretStore {
     return key in (await this.read())
   }
 
-  async set(key: string, value: string | null): Promise<void> {
-    const data = await this.read()
-    if (value === null) {
-      delete data[key]
-    } else {
-      if (!this.enc.isAvailable()) {
-        throw new Error('Secure storage encryption unavailable on this system; the key was not saved.')
+  /** Writes are queued so two concurrent sets both land. */
+  set(key: string, value: string | null): Promise<void> {
+    return this.queue.run(async () => {
+      const data = await this.read()
+      if (value === null) {
+        delete data[key]
+      } else {
+        if (!this.enc.isAvailable()) {
+          throw new Error('Secure storage encryption unavailable on this system; the key was not saved.')
+        }
+        data[key] = this.enc.encrypt(value).toString('base64')
       }
-      data[key] = this.enc.encrypt(value).toString('base64')
-    }
-    await writeJsonAtomic(this.file, data)
+      await writeJsonAtomic(this.file, data)
+    })
   }
 }

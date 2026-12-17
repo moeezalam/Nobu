@@ -33,7 +33,10 @@ export const useStream = create<StreamState>((set) => {
     pending = []
     set((state) => {
       const live = { ...state.live }
-      const version = { ...state.version }
+      // Only a finished reply or a new title changes what is stored on disk; keep the same
+      // `version` object otherwise so subscribers (chat list reload) don't fire every frame.
+      const changesDisk = batch.some((e) => e.type !== 'text-delta' && e.type !== 'reasoning-delta')
+      const version = changesDisk ? { ...state.version } : state.version
       for (const e of batch) {
         const cur: LiveMessage = live[e.messageId] ?? { text: '', reasoning: '', status: 'streaming' }
         switch (e.type) {

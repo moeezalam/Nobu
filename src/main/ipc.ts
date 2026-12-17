@@ -3,13 +3,13 @@ import { extname, join } from 'node:path'
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { nanoid } from 'nanoid'
 import { IPC, type ChatPatch, type FontSlot } from '@shared/api'
-import type { Chat, DeepPartial, Part, ProviderConfig, ProviderKind, SendInput, Settings } from '@shared/types'
+import type { Chat, DeepPartial, Part, ProviderConfig, SendInput, Settings } from '@shared/types'
 import { AttachmentError, importAttachment } from './attachments'
 import { ChatEngine, DEFAULT_TITLE } from './chat/engine'
-import { isAllowedExternal, resolveDataFile } from './guards'
+import { isAllowedExternal, isSafeId, resolveDataFile, sanitizeProviderSave } from './guards'
 import type { DataPaths } from './paths'
 import { defaultProviders } from './providers/defaults'
-import { mergeModels, ProviderRegistry, secretKeyFor } from './providers/registry'
+import { autoRefreshTargets, mergeModels, ProviderRegistry, secretKeyFor } from './providers/registry'
 import type { SecretStore } from './secrets'
 import type { ChatStore } from './store/chat-store'
 import type { SettingsStore } from './store/settings-store'
@@ -24,8 +24,6 @@ export interface IpcDeps {
   win: () => BrowserWindow | null
 }
 
-const PROVIDER_KINDS: ProviderKind[] = ['anthropic', 'openai', 'google', 'openai-compatible', 'ollama']
-const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/
 const FONT_SLOTS: FontSlot[] = ['sans', 'serif', 'mono']
 
 function assert(cond: unknown, message: string): asserts cond {
@@ -88,12 +86,13 @@ export function registerIpc(deps: IpcDeps): void {
   handle(IPC.chatsUpdate, (id: string, patch: ChatPatch) => chats.mutate(id, (c) => applyPatch(c, patch)))
   handle(IPC.chatsDelete, async (id: string) => {
     engine.stop(id)
-    await engine.idle(id)
+    await engine.replyIdle(id)
     await chats.delete(id)
   })
   handle(IPC.chatsSearch, (q: string) => chats.search(String(q)))
 
   handle(IPC.chatSend, (input: SendInput) => {
+    assert(isSafeId(input?.chatId), 'Unknown chat.')
     checkParts(input.parts, input.chatId, paths)
     return engine.send(input)
   })
@@ -107,24 +106,39 @@ export function registerIpc(deps: IpcDeps): void {
     return settings.update(rest)
   })
 
-  handle(IPC.providersList, () => registry.views())
-  handle(IPC.providersSave, async (p: ProviderConfig) => {
-    assert(SAFE_ID.test(p.id) && p.id !== 'mock', 'Invalid provider id.')
-    assert(PROVIDER_KINDS.includes(p.kind), 'Invalid provider kind.')
-    if (p.baseURL) assert(/^https?:\/\//i.test(p.baseURL), 'Base URL must start with http:// or https://')
+  // Model lists load by themselves (spec 7.10 "auto-fetch"): an enabled provider that is ready but
+  // has no models is refreshed when the list is asked for, at most once every few minutes.
+  const lastTried = new Map<string, number>()
+  const refreshModels = async (id: string): Promise<void> => {
+    const fetched = await registry.listRemoteModels(id)
     const { providers } = await settings.get()
-    const clean: ProviderConfig = {
-      id: p.id,
-      kind: p.kind,
-      name: String(p.name).trim() || p.id,
-      baseURL: p.baseURL?.trim() || undefined,
-      enabled: Boolean(p.enabled),
-      models: Array.isArray(p.models) ? p.models : []
+    const p = providers.find((x) => x.id === id)
+    if (p) {
+      p.models = mergeModels(p.models, fetched)
+      await settings.setProviders(providers)
     }
-    const i = providers.findIndex((x) => x.id === p.id)
-    if (i >= 0) providers[i] = clean
-    else providers.push(clean)
+  }
+  const autoRefresh = async (): Promise<void> => {
+    const now = Date.now()
+    const targets = autoRefreshTargets(await registry.views(), lastTried, now)
+    targets.forEach((id) => lastTried.set(id, now))
+    // Unreachable local servers are normal (Ollama not started); the Models page shows why on Test.
+    await Promise.all(targets.map((id) => refreshModels(id).catch(() => {})))
+  }
+
+  handle(IPC.providersList, async () => {
+    await autoRefresh()
+    return registry.views()
+  })
+  handle(IPC.providersSave, async (p: ProviderConfig) => {
+    const { providers } = await settings.get()
+    const { config, dropKey } = sanitizeProviderSave(providers, p)
+    const i = providers.findIndex((x) => x.id === config.id)
+    if (i >= 0) providers[i] = config
+    else providers.push(config)
     await settings.setProviders(providers)
+    // A key is only ever sent to the server it was entered for.
+    if (dropKey) await secrets.set(secretKeyFor(config.id), null)
     return registry.views()
   })
   handle(IPC.providersRemove, async (id: string) => {
@@ -135,23 +149,30 @@ export function registerIpc(deps: IpcDeps): void {
     return registry.views()
   })
   handle(IPC.providersSetKey, async (id: string, key: string | null) => {
-    assert(SAFE_ID.test(id), 'Invalid provider id.')
-    await secrets.set(secretKeyFor(id), typeof key === 'string' && key.trim() ? key.trim() : null)
+    assert(isSafeId(id), 'Invalid provider id.')
+    const value = typeof key === 'string' && key.trim() ? key.trim() : null
+    await secrets.set(secretKeyFor(id), value)
+    if (value) {
+      // Saving a key means "use this provider": switch it on so its models show up.
+      const { providers } = await settings.get()
+      const p = providers.find((x) => x.id === id)
+      if (p && !p.enabled) {
+        p.enabled = true
+        await settings.setProviders(providers)
+      }
+      lastTried.delete(id)
+    }
+    await autoRefresh()
     return registry.views()
   })
   handle(IPC.providersTest, (id: string) => registry.test(id))
   handle(IPC.providersRefresh, async (id: string) => {
-    const fetched = await registry.listRemoteModels(id)
-    const { providers } = await settings.get()
-    const p = providers.find((x) => x.id === id)
-    if (p) {
-      p.models = mergeModels(p.models, fetched)
-      await settings.setProviders(providers)
-    }
+    await refreshModels(id)
     return registry.views()
   })
 
   handle(IPC.filesPickAttachments, async (chatId: string) => {
+    assert(isSafeId(chatId) && (await chats.get(chatId)) !== null, 'Unknown chat.')
     const win = deps.win()
     const opts: Electron.OpenDialogOptions = {
       title: 'Attach files',

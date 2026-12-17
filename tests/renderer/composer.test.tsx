@@ -81,6 +81,30 @@ describe('Composer', () => {
     await waitFor(() => expect(api.files.pickAttachments).toHaveBeenCalledWith('c1'))
   })
 
+  test('picking another model in an existing chat is used for the next send', async () => {
+    const two: ProviderView = {
+      ...ollama,
+      models: [...ollama.models, { id: 'qwen3:4b', label: 'qwen3:4b', capabilities: { vision: false, tools: true, reasoning: true } }]
+    }
+    const api = installFakeNobu({ providers: [two] })
+    useSettings.setState({ settings: testSettings() })
+    useProviders.setState({ views: [two] })
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <Composer chat={fakeChat('c1', { modelRef: ref })} parentId={null} busy={false} onSent={() => {}} />
+      </MemoryRouter>
+    )
+    await user.click(screen.getByRole('button', { name: 'Model: llama3.2:3b' }))
+    await user.click(await screen.findByRole('menuitem', { name: /qwen3:4b/ }))
+    expect(screen.getByRole('button', { name: 'Model: qwen3:4b' })).toBeTruthy()
+    await user.type(screen.getByRole('textbox', { name: 'Message' }), 'hi{Enter}')
+    await waitFor(() => expect(api.chat.send).toHaveBeenCalledTimes(1))
+    expect(api.chat.send.mock.calls[0]).toEqual([
+      { chatId: 'c1', parentId: null, parts: [{ type: 'text', text: 'hi' }], modelRef: { providerId: 'ollama', modelId: 'qwen3:4b' } }
+    ])
+  })
+
   test('while streaming the button stops the reply', async () => {
     const { api, user } = setup(true)
     await user.click(screen.getByRole('button', { name: 'Stop' }))

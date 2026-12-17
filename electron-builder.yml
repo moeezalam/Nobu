@@ -1,0 +1,26 @@
+appId: app.nobu.desktop
+productName: Nobu
+copyright: Copyright (c) 2026 Nobu contributors
+directories:
+  buildResources: build
+  output: dist
+files:
+  - out/**
+  - resources/**
+  - package.json
+win:
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  shortcutName: Nobu
+  artifactName: Nobu-Setup-${version}.${ext}
+portable:
+  artifactName: Nobu-${version}-portable.${ext}

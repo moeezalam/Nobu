@@ -38,11 +38,13 @@ export function Composer({ chat, parentId, busy, onSent }: ComposerSlotProps) {
 
   useEffect(() => {
     box.current?.focus()
+    setLocalModel(null)
   }, [chat?.id])
 
   const usable = usableProviders(providers)
   const firstModel: ModelRef | null = usable[0]?.models[0] ? { providerId: usable[0].id, modelId: usable[0].models[0].id } : null
-  const model: ModelRef | null = chat?.modelRef ?? localModel ?? settings?.defaultModel ?? firstModel
+  // A model picked in this composer wins until the user switches chats; then the chat's own model applies.
+  const model: ModelRef | null = localModel ?? chat?.modelRef ?? settings?.defaultModel ?? firstModel
   const reasoning = chat ? chat.reasoning : localReasoning
 
   const caps = useMemo(() => {

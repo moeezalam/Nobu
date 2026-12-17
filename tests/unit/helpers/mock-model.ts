@@ -17,11 +17,14 @@ export interface MockOptions {
   title?: string
   /** Make generateText fail. */
   titleFails?: boolean
+  /** Delay before generateText answers. */
+  titleDelayMs?: number
 }
 
 export function mockModel(deltas: string[], opts: MockOptions = {}): MockLanguageModelV4 {
   return new MockLanguageModelV4({
     doGenerate: async () => {
+      if (opts.titleDelayMs) await new Promise((r) => setTimeout(r, opts.titleDelayMs))
       if (opts.titleFails) throw new Error('title failed')
       return { content: [{ type: 'text', text: opts.title ?? 'Mock title' }], finishReason, usage, warnings: [] }
     },

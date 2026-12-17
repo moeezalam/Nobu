@@ -30,6 +30,14 @@ describe('SettingsStore', () => {
     expect((await new SettingsStore(paths).get()).appearance.theme).toBe('dark')
   })
 
+  test('concurrent updates both land', async () => {
+    const store = new SettingsStore(paths)
+    await Promise.all([store.update({ notifications: false }), store.update({ personalInstructions: 'x' })])
+    const s = await new SettingsStore(paths).get()
+    expect(s.notifications).toBe(false)
+    expect(s.personalInstructions).toBe('x')
+  })
+
   test('fields missing from an older file are filled with defaults', async () => {
     const { notifications: _dropped, ...partial } = defaultSettings()
     await writeFile(paths.settings, JSON.stringify({ ...partial, personalInstructions: 'Be brief' }))

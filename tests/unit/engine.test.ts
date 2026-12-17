@@ -171,6 +171,24 @@ describe('ChatEngine', () => {
     expect(saved.activeLeafId).toBe(edited.assistantMessageId)
   })
 
+  test('a slow title does not block the next message once the reply is done', async () => {
+    await newChat()
+    const e = engine(model(['ok'], { titleDelayMs: 300 }))
+    const first = await e.send({ chatId: 'c1', parentId: null, parts: hi, modelRef: ref })
+    await new Promise<void>((resolve) => {
+      const timer = setInterval(() => {
+        if (events.some((x) => x.type === 'done' && x.messageId === first.assistantMessageId)) {
+          clearInterval(timer)
+          resolve()
+        }
+      }, 5)
+    })
+    await expect(
+      e.send({ chatId: 'c1', parentId: first.assistantMessageId, parts: [{ type: 'text', text: 'next' }], modelRef: ref })
+    ).resolves.toBeTruthy()
+    await e.idle('c1')
+  })
+
   test('a second send while a reply is streaming is refused', async () => {
     await newChat()
     const e = engine(model(['a', 'b', 'c'], { delayMs: 30 }))

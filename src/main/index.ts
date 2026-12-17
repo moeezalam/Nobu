@@ -1,11 +1,11 @@
 import { appendFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, net, Notification, protocol, shell } from 'electron'
+import { app, BrowserWindow, net, Notification, protocol, session, shell } from 'electron'
 import { FILE_SCHEME, IPC } from '@shared/api'
 import type { StreamEvent } from '@shared/types'
 import { ChatEngine } from './chat/engine'
-import { isAllowedExternal, resolveDataFile } from './guards'
+import { isAllowedExternal, isAppNavigation, resolveServedFile } from './guards'
 import { registerIpc } from './ipc'
 import { dataPaths } from './paths'
 import { ProviderRegistry } from './providers/registry'
@@ -19,15 +19,23 @@ let mainWindow: BrowserWindow | null = null
 
 app.setName('Nobu')
 
+/**
+ * The single-instance lock is tied to the userData folder, so pointing userData at the
+ * data folder gives each data folder its own instance: tests (NOBU_DATA_DIR) and the dev
+ * build ("Nobu-dev") never hand off to, or share chats with, the installed app.
+ */
+function resolveDataRoot(): string {
+  const override = process.env['NOBU_DATA_DIR']
+  if (override) return override
+  return app.isPackaged ? app.getPath('userData') : join(app.getPath('appData'), 'Nobu-dev')
+}
+app.setPath('userData', resolveDataRoot())
+
 protocol.registerSchemesAsPrivileged([
   { scheme: FILE_SCHEME, privileges: { secure: true, standard: true, supportFetchAPI: true, stream: true } }
 ])
 
-function resolveDataRoot(): string {
-  return process.env['NOBU_DATA_DIR'] || app.getPath('userData')
-}
-
-const paths = dataPaths(resolveDataRoot())
+const paths = dataPaths(app.getPath('userData'))
 
 function log(msg: string): void {
   const line = `${new Date().toISOString()} ${msg}\n`
@@ -37,9 +45,11 @@ function log(msg: string): void {
     .catch(() => {})
 }
 
-function isAppUrl(url: string): boolean {
+const INDEX_HTML = join(import.meta.dirname, '../renderer/index.html')
+
+function appUrl(): string {
   const devUrl = process.env['ELECTRON_RENDERER_URL']
-  return devUrl ? url.startsWith(devUrl) : url.startsWith('file://')
+  return !app.isPackaged && devUrl ? devUrl : pathToFileURL(INDEX_HTML).href
 }
 
 function createWindow(): void {
@@ -50,6 +60,7 @@ function createWindow(): void {
     minHeight: 520,
     show: false,
     title: 'Nobu',
+    icon: isMac ? undefined : join(app.getAppPath(), 'resources', 'icon.png'),
     titleBarStyle: 'hidden',
     ...(isMac
       ? { trafficLightPosition: { x: 14, y: 14 } }
@@ -72,12 +83,11 @@ function createWindow(): void {
     return { action: 'deny' }
   })
   mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (!isAppUrl(url)) event.preventDefault()
+    if (!isAppNavigation(url, appUrl())) event.preventDefault()
   })
+  mainWindow.webContents.on('will-attach-webview', (event) => event.preventDefault())
 
-  const devUrl = process.env['ELECTRON_RENDERER_URL']
-  if (!app.isPackaged && devUrl) void mainWindow.loadURL(devUrl)
-  else void mainWindow.loadFile(join(import.meta.dirname, '../renderer/index.html'))
+  void mainWindow.loadURL(appUrl())
 }
 
 async function start(): Promise<void> {
@@ -103,10 +113,15 @@ async function start(): Promise<void> {
 
   protocol.handle(FILE_SCHEME, async (request) => {
     const requested = decodeURIComponent(new URL(request.url).pathname.replace(/^\//, ''))
-    const file = resolveDataFile(paths.root, requested)
+    const file = resolveServedFile(paths.root, requested)
     if (!file) return new Response('Forbidden', { status: 403 })
     return net.fetch(pathToFileURL(file).toString())
   })
+
+  // Nobu needs no camera, microphone, location or other web permissions; only clipboard writes (Copy buttons).
+  const allowed = (permission: string) => permission === 'clipboard-sanitized-write'
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => callback(allowed(permission)))
+  session.defaultSession.setPermissionCheckHandler((_wc, permission) => allowed(permission))
 
   registerIpc({ chats, settings, registry, engine, secrets, paths, win: () => mainWindow })
   createWindow()

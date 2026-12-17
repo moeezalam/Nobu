@@ -40,6 +40,14 @@ describe('SecretStore', () => {
     expect(await store.has('provider/openai')).toBe(false)
   })
 
+  test('concurrent sets both land', async () => {
+    const store = new SecretStore(file, fakeEncryptor())
+    await Promise.all([store.set('provider/a', 'one'), store.set('provider/b', 'two')])
+    const fresh = new SecretStore(file, fakeEncryptor())
+    expect(await fresh.get('provider/a')).toBe('one')
+    expect(await fresh.get('provider/b')).toBe('two')
+  })
+
   test('refuses to store when encryption is unavailable', async () => {
     const store = new SecretStore(file, fakeEncryptor(false))
     await expect(store.set('provider/openai', 'sk-test-123')).rejects.toThrow(/encryption unavailable/i)
