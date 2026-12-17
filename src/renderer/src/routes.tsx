@@ -1,24 +1,23 @@
 import { Navigate, Route, Routes, useParams } from 'react-router'
+import { ChatView, type ComposerSlotProps } from './components/ChatView'
+import { EmptyState } from './components/EmptyState'
 import { MainHeader } from './components/MainHeader'
 
-// Placeholders replaced in later tasks (chat view: Task 9, settings: Task 11).
+// Composer arrives in Task 10, settings pages in Task 11.
+const composer = (_props: ComposerSlotProps) => null
+
 function NewChatPage() {
   return (
     <>
       <MainHeader />
-      <div className="flex flex-1 items-center justify-center text-ink-3">New chat</div>
+      <EmptyState>{composer({ chat: null, parentId: null, busy: false, onSent: () => {} })}</EmptyState>
     </>
   )
 }
 
 function ChatPage() {
   const { id } = useParams()
-  return (
-    <>
-      <MainHeader />
-      <div className="flex flex-1 items-center justify-center text-ink-3">Chat {id}</div>
-    </>
-  )
+  return <ChatView key={id} chatId={id!} composer={composer} />
 }
 
 function SettingsPage() {

@@ -3,8 +3,10 @@ import { HashRouter, useLocation, useNavigate } from 'react-router'
 import { SearchDialog } from './components/SearchDialog'
 import { Sidebar } from './components/Sidebar'
 import { AppRoutes } from './routes'
+import { useChats } from './state/chats'
 import { useLayout } from './state/layout'
 import { useSettings } from './state/settings'
+import { useStream } from './state/stream'
 
 function useShortcuts(): void {
   const navigate = useNavigate()
@@ -55,6 +57,17 @@ export function App(): React.JSX.Element | null {
   useEffect(() => {
     void load()
   }, [load])
+  useEffect(() => {
+    const detach = useStream.getState().attach()
+    // A finished reply or a new title changes the chat list order/titles.
+    const unsubscribe = useStream.subscribe((s, prev) => {
+      if (s.version !== prev.version) void useChats.getState().refresh()
+    })
+    return () => {
+      detach()
+      unsubscribe()
+    }
+  }, [])
   if (!settings) return null
   return (
     <HashRouter>
