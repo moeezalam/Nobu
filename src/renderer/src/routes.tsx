@@ -1,16 +1,18 @@
-import { Navigate, Route, Routes, useParams } from 'react-router'
+import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router'
 import { ChatView, type ComposerSlotProps } from './components/ChatView'
+import { Composer } from './components/Composer'
 import { EmptyState } from './components/EmptyState'
 import { MainHeader } from './components/MainHeader'
 
-// Composer arrives in Task 10, settings pages in Task 11.
-const composer = (_props: ComposerSlotProps) => null
+// Settings pages arrive in Task 11.
+const composer = (props: ComposerSlotProps) => <Composer {...props} />
 
 function NewChatPage() {
+  const navigate = useNavigate()
   return (
     <>
       <MainHeader />
-      <EmptyState>{composer({ chat: null, parentId: null, busy: false, onSent: () => {} })}</EmptyState>
+      <EmptyState>{composer({ chat: null, parentId: null, busy: false, onSent: (id) => void navigate(`/chat/${id}`) })}</EmptyState>
     </>
   )
 }
