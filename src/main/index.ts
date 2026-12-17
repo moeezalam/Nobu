@@ -1,8 +1,41 @@
+import { appendFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { app, BrowserWindow, shell } from 'electron'
+import { pathToFileURL } from 'node:url'
+import { app, BrowserWindow, net, Notification, protocol, shell } from 'electron'
+import { FILE_SCHEME, IPC } from '@shared/api'
+import type { StreamEvent } from '@shared/types'
+import { ChatEngine } from './chat/engine'
+import { isAllowedExternal, resolveDataFile } from './guards'
+import { registerIpc } from './ipc'
+import { dataPaths } from './paths'
+import { ProviderRegistry } from './providers/registry'
+import { SecretStore } from './secrets'
+import { electronEncryptor } from './secrets-electron'
+import { ChatStore } from './store/chat-store'
+import { SettingsStore } from './store/settings-store'
 
 const isMac = process.platform === 'darwin'
 let mainWindow: BrowserWindow | null = null
+
+app.setName('Nobu')
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: FILE_SCHEME, privileges: { secure: true, standard: true, supportFetchAPI: true, stream: true } }
+])
+
+function resolveDataRoot(): string {
+  return process.env['NOBU_DATA_DIR'] || app.getPath('userData')
+}
+
+const paths = dataPaths(resolveDataRoot())
+
+function log(msg: string): void {
+  const line = `${new Date().toISOString()} ${msg}\n`
+  console.error(line.trim())
+  void mkdir(paths.logsDir, { recursive: true })
+    .then(() => appendFile(join(paths.logsDir, 'main.log'), line))
+    .catch(() => {})
+}
 
 function isAppUrl(url: string): boolean {
   const devUrl = process.env['ELECTRON_RENDERER_URL']
@@ -35,7 +68,7 @@ function createWindow(): void {
   })
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
+    if (isAllowedExternal(url)) void shell.openExternal(url)
     return { action: 'deny' }
   })
   mainWindow.webContents.on('will-navigate', (event, url) => {
@@ -47,6 +80,38 @@ function createWindow(): void {
   else void mainWindow.loadFile(join(import.meta.dirname, '../renderer/index.html'))
 }
 
+async function start(): Promise<void> {
+  const chats = new ChatStore(paths, log)
+  const settings = new SettingsStore(paths)
+  const secrets = new SecretStore(paths.secrets, electronEncryptor())
+  const registry = new ProviderRegistry({ settings, secrets, mock: process.env['NOBU_MOCK_PROVIDER'] === '1' })
+
+  const emit = (e: StreamEvent): void => {
+    mainWindow?.webContents.send(IPC.chatEvent, e)
+    if (e.type === 'done') void notifyDone(e.chatId)
+  }
+  const notifyDone = async (chatId: string): Promise<void> => {
+    if (!Notification.isSupported() || !mainWindow || mainWindow.isFocused()) return
+    if (!(await settings.get()).notifications) return
+    const chat = await chats.get(chatId)
+    new Notification({ title: 'Nobu replied', body: chat?.title ?? '' }).show()
+  }
+  const engine = new ChatEngine({ chats, settings, registry, emit, log })
+
+  const recovered = await chats.recoverInterrupted()
+  if (recovered) log(`Marked ${recovered} interrupted repl${recovered === 1 ? 'y' : 'ies'} as stopped.`)
+
+  protocol.handle(FILE_SCHEME, async (request) => {
+    const requested = decodeURIComponent(new URL(request.url).pathname.replace(/^\//, ''))
+    const file = resolveDataFile(paths.root, requested)
+    if (!file) return new Response('Forbidden', { status: 403 })
+    return net.fetch(pathToFileURL(file).toString())
+  })
+
+  registerIpc({ chats, settings, registry, engine, secrets, paths, win: () => mainWindow })
+  createWindow()
+}
+
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
@@ -56,8 +121,13 @@ if (!app.requestSingleInstanceLock()) {
       mainWindow.focus()
     }
   })
-  void app.whenReady().then(() => {
-    createWindow()
+  void app.whenReady().then(async () => {
+    try {
+      await start()
+    } catch (err) {
+      log(`Startup failed: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`)
+      app.quit()
+    }
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()
     })
