@@ -1,0 +1,109 @@
+@import 'tailwindcss';
+@import './fonts.css';
+@import './tokens.css';
+@import 'katex/dist/katex.min.css';
+
+@custom-variant dark (&:where([data-mode='dark'], [data-mode='dark'] *));
+
+@theme inline {
+  --color-surface-0: var(--nobu-surface-0);
+  --color-surface-1: var(--nobu-surface-1);
+  --color-surface-2: var(--nobu-surface-2);
+  --color-surface-3: var(--nobu-surface-3);
+  --color-popover: var(--nobu-surface-popover);
+  --color-sidebar: var(--nobu-surface-sidebar);
+
+  --color-ink: var(--nobu-text-primary);
+  --color-ink-2: var(--nobu-text-secondary);
+  --color-ink-3: var(--nobu-text-muted);
+  --color-ink-accent: var(--nobu-text-accent);
+  --color-ink-danger: var(--nobu-text-danger);
+  --color-ink-success: var(--nobu-text-success);
+  --color-ink-warning: var(--nobu-text-warning);
+
+  --color-line: var(--nobu-border);
+  --color-clay: var(--nobu-clay);
+  --color-clay-strong: var(--nobu-clay-strong);
+
+  --color-primary: var(--nobu-fill-primary);
+  --color-primary-hover: var(--nobu-fill-primary-hover);
+  --color-on-primary: var(--nobu-surface-1);
+  --color-secondary: var(--nobu-fill-secondary);
+  --color-secondary-hover: var(--nobu-fill-secondary-hover);
+  --color-ghost-hover: var(--nobu-fill-ghost-hover);
+  --color-ghost-selected: var(--nobu-fill-ghost-selected);
+  --color-disabled: var(--nobu-fill-disabled);
+  --color-card: var(--nobu-fill-card);
+  --color-card-hover: var(--nobu-fill-card-hover);
+  --color-accent: var(--nobu-fill-accent);
+  --color-accent-hover: var(--nobu-fill-accent-hover);
+  --color-danger: var(--nobu-fill-danger);
+  --color-success: var(--nobu-fill-success);
+  --color-warning: var(--nobu-fill-warning);
+
+  --color-bg-accent: var(--nobu-bg-accent);
+  --color-bg-danger: var(--nobu-bg-danger);
+  --color-bg-success: var(--nobu-bg-success);
+  --color-bg-warning: var(--nobu-bg-warning);
+  --color-line-accent: var(--nobu-border-accent);
+  --color-line-danger: var(--nobu-border-danger);
+  --color-line-success: var(--nobu-border-success);
+  --color-line-warning: var(--nobu-border-warning);
+
+  --font-sans: var(--nobu-font-sans);
+  --font-voice: var(--nobu-font-serif);
+  --font-mono: var(--nobu-font-mono);
+
+  --radius-nobu: var(--nobu-radius);
+  --radius-composer: var(--nobu-radius-composer);
+
+  --text-caption: 0.75rem;
+  --text-footnote: 0.8125rem;
+  --text-body: 0.875rem;
+  --text-prose: 0.9375rem;
+  --text-heading: 0.9375rem;
+  --text-title: 1.375rem;
+  --text-page-title: 1.5rem;
+  --text-display: 1.75rem;
+
+  --shadow-popover: var(--nobu-shadow-popover);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--nobu-surface-1);
+  color: var(--nobu-text-primary);
+  font-family: var(--nobu-font-sans);
+  font-size: 0.875rem;
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+/* Window drag regions for the custom title bar */
+.drag {
+  -webkit-app-region: drag;
+}
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--nobu-fill-accent) 25%, transparent);
+}
+
+/* Thin scrollbars like the reference app */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--nobu-fill-ghost-selected) transparent;
+}
+
+button {
+  cursor: default;
+}

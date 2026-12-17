@@ -1,0 +1,164 @@
+/*
+ * Nobu design tokens. Values per spec Appendix A (colour values measured
+ * from the reference app on 2026-12-18; values only, no code reused).
+ */
+:root {
+  /* Neutral scale (light-mode order) */
+  --nobu-gray-0: #fff;
+  --nobu-gray-10: #fcfcfc;
+  --nobu-gray-20: #f9f9f9;
+  --nobu-gray-30: #f6f6f6;
+  --nobu-gray-40: #f3f3f3;
+  --nobu-gray-50: #efefef;
+  --nobu-gray-60: #ececec;
+  --nobu-gray-70: #e9e9e9;
+  --nobu-gray-80: #e6e6e6;
+  --nobu-gray-90: #e3e3e3;
+  --nobu-gray-100: #e0e0e0;
+  --nobu-gray-150: #d1d1d1;
+  --nobu-gray-200: #c2c2c2;
+  --nobu-gray-250: #b3b3b3;
+  --nobu-gray-300: #a4a4a4;
+  --nobu-gray-350: #959595;
+  --nobu-gray-400: #878787;
+  --nobu-gray-450: #797979;
+  --nobu-gray-500: #6b6b6b;
+  --nobu-gray-550: #5e5e5e;
+  --nobu-gray-600: #515151;
+  --nobu-gray-650: #444;
+  --nobu-gray-700: #383838;
+  --nobu-gray-750: #2c2c2c;
+  --nobu-gray-800: #202020;
+  --nobu-gray-810: #1e1e1e;
+  --nobu-gray-820: #1c1c1c;
+  --nobu-gray-830: #1a1a1a;
+  --nobu-gray-840: #181818;
+  --nobu-gray-850: #151515;
+  --nobu-gray-860: #131313;
+  --nobu-gray-870: #111;
+  --nobu-gray-880: #0f0f0f;
+  --nobu-gray-890: #0d0d0d;
+  --nobu-gray-900: #0b0b0b;
+
+  /* Brand */
+  --nobu-clay: #d97757;
+  --nobu-clay-strong: #ba5b3c;
+  --nobu-brand-icon: #c6613f;
+
+  /* Colour scales used by status roles */
+  --nobu-blue-300: #6aabf1;
+  --nobu-blue-450: #257de0;
+  --nobu-blue-500: #2370cd;
+  --nobu-blue-600: #1757ac;
+  --nobu-red-250: #f49090;
+  --nobu-red-450: #dc3c3d;
+  --nobu-red-500: #c83839;
+  --nobu-red-600: #a42528;
+  --nobu-green-300: #53c556;
+  --nobu-green-450: #10a122;
+  --nobu-green-600: #006c10;
+  --nobu-yellow-250: #f2a600;
+  --nobu-yellow-600: #794c02;
+
+  /* Sizes */
+  --nobu-rem-scale: 1;
+  --nobu-radius: 0.5rem;
+  --nobu-radius-composer: 0.875rem;
+  --nobu-h-control: 2rem;
+  --nobu-h-control-nested: 1.375rem;
+  --nobu-icon: 1.25rem;
+
+  /* Fonts (overridden at runtime by applyFonts) */
+  --nobu-font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --nobu-font-serif: 'Source Serif 4 Variable', Georgia, 'Times New Roman', serif;
+  --nobu-font-mono: 'JetBrains Mono Variable', ui-monospace, Menlo, Consolas, monospace;
+}
+
+:root,
+[data-mode='light'] {
+  color-scheme: light;
+  --nobu-wash-ink: #000;
+  --nobu-surface-0: var(--nobu-gray-20);
+  --nobu-surface-1: #fff;
+  --nobu-surface-2: #fff;
+  --nobu-surface-3: #fff;
+  --nobu-surface-popover: #fff;
+  --nobu-surface-sidebar: #fafafa;
+
+  --nobu-text-primary: var(--nobu-gray-900);
+  --nobu-text-secondary: var(--nobu-gray-600);
+  --nobu-text-muted: var(--nobu-gray-400);
+  --nobu-text-accent: var(--nobu-blue-600);
+  --nobu-text-danger: var(--nobu-red-600);
+  --nobu-text-success: var(--nobu-green-600);
+  --nobu-text-warning: var(--nobu-yellow-600);
+
+  --nobu-fill-primary: #191919;
+  --nobu-fill-primary-hover: #3c3c3c;
+  --nobu-fill-secondary: #0000000d;
+  --nobu-fill-secondary-hover: #00000013;
+  --nobu-fill-ghost-hover: #0000000d;
+  --nobu-fill-ghost-selected: #0000001a;
+  --nobu-fill-disabled: #00000006;
+  --nobu-fill-accent: var(--nobu-blue-450);
+  --nobu-fill-accent-hover: var(--nobu-blue-500);
+  --nobu-fill-danger: var(--nobu-red-500);
+  --nobu-fill-success: var(--nobu-green-450);
+  --nobu-fill-warning: var(--nobu-yellow-250);
+  --nobu-fill-card: color-mix(in srgb, var(--nobu-wash-ink) 3%, transparent);
+  --nobu-fill-card-hover: color-mix(in srgb, var(--nobu-wash-ink) 5.5%, transparent);
+
+  --nobu-border: color-mix(in srgb, var(--nobu-gray-900) 10%, transparent);
+  --nobu-composer-ring: color-mix(in srgb, var(--nobu-wash-ink) 12%, transparent);
+  --nobu-shadow-popover: 0 8px 24px #0000001f, 0 2px 6px #00000014;
+
+  --nobu-bg-accent: #e5effb;
+  --nobu-bg-danger: #fbe8e8;
+  --nobu-bg-success: #def2e0;
+  --nobu-bg-warning: #fff6e3;
+  --nobu-border-accent: #bad6f5;
+  --nobu-border-danger: #f4c2c2;
+  --nobu-border-success: #a9ddaf;
+  --nobu-border-warning: #fee3a7;
+}
+
+[data-mode='dark'] {
+  color-scheme: dark;
+  --nobu-wash-ink: #fff;
+  --nobu-surface-0: var(--nobu-gray-900);
+  --nobu-surface-1: #191919;
+  --nobu-surface-2: #1f1f1f;
+  --nobu-surface-3: #1f1f1f;
+  --nobu-surface-popover: #303030;
+  --nobu-surface-sidebar: #1f1f1f;
+
+  --nobu-text-primary: #fff;
+  --nobu-text-secondary: var(--nobu-gray-300);
+  --nobu-text-muted: var(--nobu-gray-500);
+  --nobu-text-accent: var(--nobu-blue-300);
+  --nobu-text-danger: var(--nobu-red-250);
+  --nobu-text-success: var(--nobu-green-300);
+  --nobu-text-warning: var(--nobu-yellow-250);
+
+  --nobu-fill-primary: var(--nobu-gray-50);
+  --nobu-fill-primary-hover: #d7d7d7;
+  --nobu-fill-secondary: #ffffff26;
+  --nobu-fill-secondary-hover: #ffffff37;
+  --nobu-fill-ghost-hover: #ffffff13;
+  --nobu-fill-ghost-selected: #ffffff26;
+  --nobu-fill-disabled: #ffffff0d;
+  --nobu-fill-danger: var(--nobu-red-450);
+
+  --nobu-border: color-mix(in srgb, #fff 10%, transparent);
+  --nobu-composer-ring: color-mix(in srgb, var(--nobu-wash-ink) 8%, transparent);
+  --nobu-shadow-popover: 0 8px 24px #00000052, 0 2px 6px #0003;
+
+  --nobu-bg-accent: color-mix(in srgb, var(--nobu-blue-450) 18%, transparent);
+  --nobu-bg-danger: color-mix(in srgb, var(--nobu-red-450) 18%, transparent);
+  --nobu-bg-success: color-mix(in srgb, var(--nobu-green-450) 18%, transparent);
+  --nobu-bg-warning: color-mix(in srgb, var(--nobu-yellow-250) 15%, transparent);
+  --nobu-border-accent: color-mix(in srgb, var(--nobu-blue-450) 22%, transparent);
+  --nobu-border-danger: color-mix(in srgb, var(--nobu-red-450) 22%, transparent);
+  --nobu-border-success: color-mix(in srgb, var(--nobu-green-450) 22%, transparent);
+  --nobu-border-warning: color-mix(in srgb, var(--nobu-yellow-250) 15%, transparent);
+}
