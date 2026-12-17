@@ -86,7 +86,7 @@ export function Button({
     <button
       type="button"
       className={cx(
-        'inline-flex h-8 items-center justify-center gap-1.5 rounded-nobu px-3 text-body font-medium transition-colors disabled:opacity-40',
+        'inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-nobu px-3 text-body font-medium transition-colors disabled:opacity-40',
         variant === 'primary' && 'bg-primary text-on-primary hover:bg-primary-hover',
         variant === 'secondary' && 'bg-secondary text-ink hover:bg-secondary-hover',
         variant === 'danger' && 'bg-danger text-white hover:opacity-90',
