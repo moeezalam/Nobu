@@ -1,0 +1,61 @@
+# Phase 1 — rulings and deferred items
+
+Copied from the execution ledger on 2026-12-18 (decisions made during the build, with what each costs if wrong).
+
+- Setup: Ruling: new repo, docs committed on `main`, implementation on branch `phase-1` (no worktree: brand-new repo, nothing else on it) — isolation equivalent — cost if wrong: none, branch can be moved.
+- - T4 registry → T5 engine: engine needs provider kind + model capabilities for a ModelRef; T4 interface has no such method. Ruling: T4 adds `describe(ref: ModelRef): Promise<{ kind: ProviderKind; caps: ModelCapabilities }>` (unknown model → catalog caps for its id) — cost if wrong: one extra method.
+- - T4 listRemoteModels → T6 providers.refreshModels: fetched list must keep user overrides. Ruling: T4 exports `mergeModels(existing: ModelInfo[], fetched: ModelInfo[]): ModelInfo[]` (fetched order, `override` carried by id, manually-added models kept) — cost if wrong: overrides lost on refresh.
+- Task 1: Ruling: jsdom pinned 29.1.1 instead of 31.3.0 — 31.x requires Node >=24.15, machine has 24.13.1 — cost if wrong: none (29 supports Node 24).
+- Task 1: Ruling: Electron binary not downloaded by npm install (postinstall did not run); ran `node node_modules/electron/install.js`, documented in README — cost if wrong: fresh clones need the same manual step.
+- Task 1: Ruling: preload built as CommonJS `out/preload/index.cjs` (sandboxed preloads can't be ESM), main ESM using `import.meta.dirname` — verified by Playwright launch (title "Nobu", `window.nobu` object).
+- Task 1: Ruling: added `.gitattributes` (`* text=auto eol=lf`) and `.superpowers/` to .gitignore — avoids CRLF churn, keeps ledger out of git.
+- Task 2: Ruling: secrets file named `secrets.json` (plan/spec said `secrets.bin`) — content is a JSON map of encrypted base64 values, extension matches format — cost if wrong: cosmetic.
+- Task 2: Ruling: ChatStore rejects chat ids outside `[A-Za-z0-9_-]` and `delete` also removes the chat's attachments folder — blocks path traversal via ids, avoids orphan files — cost if wrong: none.
+- Task 4: Ruling: Google factory is `createGoogle` (plan guessed `createGoogleGenerativeAI`) — read from installed @ai-sdk/google d.ts — cost if wrong: none.
+- Task 4: Ruling: Anthropic thinking uses `{ type: 'enabled', budgetTokens: 8000 }` (SDK also offers `adaptive`) — widest model support — cost if wrong: some newer models may reject; user sees provider error, can turn thinking off.
+- Task 4: Ruling: added `ModelInfo.manual?: boolean` so manually added models survive refresh (spec 7.10 "manual add") — cost if wrong: one optional field.
+- Task 4: Ruling: added `@ai-sdk/provider@4.0.43` as a direct dependency (type imports in mock.ts) — cost if wrong: none.
+- Task 4: Ruling: model-list endpoints (Anthropic /v1/models, OpenAI /v1/models, Google /v1beta/models, OpenRouter /models, Ollama /api/tags) are from provider docs + base URLs confirmed in SDK code; not yet hit live — verified only via stubs until Task 12 real-provider check — cost if wrong: Refresh models fails for that provider with a readable error.
+- Task 5: Ruling: added `ChatStore.mutate(id, fn)` (per-chat serialized read-modify-write); engine and IPC updates both go through it — otherwise a rename during streaming would be overwritten by the engine's periodic save — cost if wrong: none.
+- Task 5: Ruling: one streaming reply per chat; a second send/regenerate while streaming rejects "A reply is already in progress in this chat." — cost if wrong: user must wait or stop first.
+- Task 5: Ruling: titles are generated only while the chat title is still "New chat" (DEFAULT_TITLE); fallback = first 40 chars + "…" — cost if wrong: cosmetic.
+- Task 5: Ruling: streamText `maxRetries: 1` (SDK default 2) so a dead provider fails fast — cost if wrong: one fewer automatic retry on flaky networks.
+- Task 6: Ruling: added `providers.remove(id)` to NobuApi (custom providers need removal; built-ins refused) — cost if wrong: one extra channel.
+- Task 6: Ruling: renderer handle is `nobu()` (function) instead of `const nobu = window.nobu` so tests can install a fake window.nobu after import — cost if wrong: none.
+- Task 6: Ruling: `chat:send` rejects image parts whose path is outside that chat's attachments folder; `settings:update` ignores `providers` (own validated channel); custom-font reset = set slot to '' (deepMerge skips undefined) — hardening — cost if wrong: none.
+- Task 7: Ruling: status colours from reference stylesheet: accent blue-450 #257de0 (hover blue-500), danger red-500 light / red-450 dark, success green-450, text-accent blue-600/blue-300, text-danger red-600/red-250. Warning fill uses yellow-250 #f2a600 (yellow-200 hex not captured); dark-mode status backgrounds approximated as 18% colour-mix (reference dark bg hex not captured; borders follow its 22% mix) — cost if wrong: slight tint difference on status chips in dark mode.
+- Task 7: Ruling: Tailwind utility names: surfaces `bg-surface-*`, text `text-ink`/`ink-2`/`ink-3`, border `border-line`, fills `bg-primary`/`secondary`/`ghost-hover`/`card`, fonts `font-sans`/`font-voice`/`font-mono`, radius `rounded-nobu`/`rounded-composer`, sizes `text-body`/`prose`/`title`… — cost if wrong: naming only.
+- Task 8: Ruling: sidebar hidden on /settings routes (spec 7.10 "full-page"); added Ctrl+, → settings alongside Ctrl+N/K/B; `MainHeader` component owns the 40px drag strip and right inset (pr-36) for Windows window controls — cost if wrong: layout tweak.
+- Task 8: Ruling: renderer tests get `tests/renderer/setup.ts` (ResizeObserver/matchMedia/pointer-capture stubs + RTL cleanup) and `tests/renderer/fake-nobu.ts` (typed NobuApi double) — cost if wrong: none.
+- Task 9: Ruling: no custom HTML plugin — react-markdown without rehype-raw already shows raw HTML as literal text; test verified to pass both with/without, so the plugin was removed (YAGNI). URL filter verified RED→GREEN (test fails with urlTransform disabled).
+- Task 9: Ruling: Shiki uses `createJavaScriptRegexEngine` (default Oniguruma needs WebAssembly, blocked by CSP `script-src 'self'`) — cost if wrong: rare grammar differences.
+- Task 9: Ruling: ChatView takes a `composer` render prop (slot) so Task 10 plugs the Composer in without restructuring; chat reloads from disk whenever `useStream.version[chatId]` bumps (done/stopped/error/title) — cost if wrong: none.
+- Task 10: Ruling: a new chat is created lazily on first attach or send (attachments need a chat folder); an abandoned attach leaves an empty "New chat" in the sidebar — cost if wrong: minor clutter (Deferred: clean up empty chats).
+- Task 10: Ruling: model picker lists providers that are enabled, have ≥1 model, and have a key if they need one (`usableProviders`); default selection = chat model → last picked (settings.defaultModel) → first usable model — cost if wrong: user picks manually.
+- Task 10: Ruling: "Set up models" is a menu item wrapping a real link (role menuitem inside a menu is correct a11y); test asserts the anchor href — cost if wrong: none.
+- Task 11: Ruling: settings show a "Back" button (history back) in a 40px drag header instead of the sidebar; custom providers get id `<slug>-<4 random chars>`; manual "Add a model by id" rows start text-only (renderer has no catalog) — user toggles capabilities — cost if wrong: one extra click.
+- Task 11: Ruling: shared Button never wraps or shrinks (fixed "Save key" wrapping seen in screenshot) — cost if wrong: none.
+- Task 12: Ruling: e2e tests get their own `tsconfig.e2e.json` (DOM lib for page.evaluate callbacks) instead of adding DOM to the main-process config — cost if wrong: none.
+- Task 12: Ruling: e2e checks retry (step 6) before visiting settings (step 5) — retry needs the chat view open — cost if wrong: none.
+- Task 12: NOT DONE: Step 4 real-provider manual check — needs the user to install Ollama + pull a model or paste an API key in the app; no real model available this session.
+- Extra (user request): Ruling: "+" composer menu (Add files or photos, Ctrl+U) and sidebar "+ New" built now; other screenshot items (Add folder, Slash commands, Plugins, Permission mode, Projects, Your library, Scheduled, Edit sidebar, Explore→Templates, workspace switcher) mapped to phases 2–6 in spec 7.13 — cost if wrong: user wanted them sooner.
+- Extra (user request): Ruling: app icon = Nobu mark on dark rounded tile (#1f1f1f, clay #d97757), rendered from build/icon.svg by tools/render-icon.cjs; Windows build = NSIS installer + portable exe, unsigned (SmartScreen warns) — cost if wrong: re-render / add signing later.
+- Extra: Ruling: dev build uses its own data folder "Nobu-dev"; NOBU_DATA_DIR becomes userData (own instance lock) — found because packaged exe quit while user's `npm run dev` copy held the lock — cost if wrong: dev chats live separately from installed app.
+- Extra: Ruling: renderer-only libraries moved to devDependencies (Vite bundles them) to keep the installer small — cost if wrong: none.
+- Final review: fixed C1 model switch ignored — composer.test "picking another model…" RED→GREEN, suite 136/136
+- Final review: fixed I2 title blocks next send — engine.test "a slow title does not block…" RED→GREEN, suite 136/136
+- Final review: fixed I3 per-frame chat-list reload — stream.test "text deltas alone…" RED→GREEN, suite 136/136
+- Final review: fixed I4 Windows EPERM + unserialized writes — json-file.test (2), settings/secrets "concurrent … both land" RED→GREEN, suite 136/136
+- Final review: fixed I5 file drop/navigation + provider re-pointing — ipc.test isAppNavigation/sanitizeProviderSave, drop.test RED→GREEN; e2e step 7 (navigation blocked) passes
+- Final: Ruling: re-graded 3 reviewer "minors" to fixed because user's CLAUDE.md C3 requires hostile-input handling for paths/security: chatId validation (isSafeId), nobu-file limited to attachments/ and fonts/ (resolveServedFile), web permission requests denied except clipboard writes — tests RED→GREEN (ipc.test) — cost if wrong: none.
+- Final: Ruling: plan defect "auto-fetch" (spec 7.10) fixed: providers:list auto-refreshes enabled, ready providers with no models (max once/5 min, 10 s fetch timeout); saving a key enables the provider — autoRefreshTargets tests RED→GREEN — cost if wrong: one extra request on Models/picker load.
+- Final: Ruling: json-file test changed from raw fs readers to Nobu's own readJson readers + an external-lock test — raw tight-loop readers starve any writer on Windows and don't model the app — cost if wrong: a pathological external program hammering the file could still fail a save after ~3 s of retries.
+- Final: minor (deferred): reasoning toggle shows for OpenRouter/Ollama reasoning models but has no effect (reasoningOptions undefined for those kinds)
+- Final: minor (deferred): composer warns "can't read images" when the selected model isn't in the provider list (NO_CAPS fallback)
+- Final: minor (deferred): leftover *.tmp-* files never cleaned; main.log grows without limit
+- Final: minor (deferred): stream `live` map never pruned during a session
+- Final: minor (deferred): ChatView.reload has no catch (corrupt chat → blank view); reloads can land out of order
+- Final: minor (deferred): personal instructions save on blur only — Ctrl+N/Ctrl+, while typing may lose the edit (unverified)
+- Final: minor (deferred): "default reasoning" setting from spec 7.10 not built
+- Final: minor (deferred): abandoned attach leaves an empty "New chat" in the sidebar
+- Final: NOT DONE: real-provider check (Task 12 step 4) — needs user's Ollama model or API key.
