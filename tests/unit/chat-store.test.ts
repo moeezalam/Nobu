@@ -83,6 +83,23 @@ describe('ChatStore', () => {
     expect(files.filter((f) => f.includes('.tmp-'))).toEqual([])
   })
 
+  test('concurrent mutate calls on one chat both apply', async () => {
+    await store.save(chat('m', 1))
+    await Promise.all([
+      store.mutate('m', (c) => {
+        c.title = 'Renamed'
+      }),
+      store.mutate('m', (c) => {
+        c.pinned = true
+      })
+    ])
+    expect(await store.get('m')).toMatchObject({ title: 'Renamed', pinned: true })
+  })
+
+  test('mutate of a missing chat rejects', async () => {
+    await expect(store.mutate('ghost', () => {})).rejects.toThrow(/not found/)
+  })
+
   test('recoverInterrupted marks streaming replies as stopped and keeps their text', async () => {
     await store.save(
       chat('c', 1, {

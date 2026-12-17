@@ -15,10 +15,31 @@ function assertSafeId(id: string): void {
 }
 
 export class ChatStore {
+  /** Per-chat queue so read-modify-write updates never overwrite each other. */
+  private readonly locks = new Map<string, Promise<unknown>>()
+
   constructor(
     private readonly paths: DataPaths,
     private readonly log: (msg: string) => void = () => {}
   ) {}
+
+  /** Loads the latest copy of a chat, applies `fn`, saves it. Serialized per chat id. */
+  async mutate(id: string, fn: (chat: Chat) => void): Promise<Chat> {
+    const prev = this.locks.get(id) ?? Promise.resolve()
+    const next = prev.catch(() => {}).then(async () => {
+      const chat = await this.get(id)
+      if (!chat) throw new Error(`Chat ${id} not found`)
+      fn(chat)
+      await this.save(chat)
+      return chat
+    })
+    this.locks.set(id, next)
+    try {
+      return await next
+    } finally {
+      if (this.locks.get(id) === next) this.locks.delete(id)
+    }
+  }
 
   /** Every readable chat, newest first. Unreadable files are logged and skipped. */
   private async all(): Promise<Chat[]> {
