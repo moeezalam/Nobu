@@ -65,6 +65,22 @@ describe('Composer', () => {
     expect(api.chat.send).not.toHaveBeenCalled()
   })
 
+  test('the + menu offers "Add files or photos" with its shortcut and opens the picker', async () => {
+    const { api, user } = setup()
+    await user.click(screen.getByRole('button', { name: 'Add files and more' }))
+    const item = await screen.findByRole('menuitem', { name: /Add files or photos/ })
+    expect(item.textContent).toContain('Ctrl+U')
+    await user.click(item)
+    await waitFor(() => expect(api.files.pickAttachments).toHaveBeenCalledWith('c1'))
+  })
+
+  test('Ctrl+U opens the file picker', async () => {
+    const { api, user, box } = setup()
+    box.focus()
+    await user.keyboard('{Control>}u{/Control}')
+    await waitFor(() => expect(api.files.pickAttachments).toHaveBeenCalledWith('c1'))
+  })
+
   test('while streaming the button stops the reply', async () => {
     const { api, user } = setup(true)
     await user.click(screen.getByRole('button', { name: 'Stop' }))

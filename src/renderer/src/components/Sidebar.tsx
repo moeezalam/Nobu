@@ -1,4 +1,4 @@
-import { PanelLeft, Search, SquarePen } from 'lucide-react'
+import { PanelLeft, Plus, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import type { ChatSummary } from '@shared/types'
@@ -68,7 +68,7 @@ export function Sidebar() {
           onClick={() => void navigate('/')}
           className="flex h-8 items-center gap-2 rounded-nobu px-2 text-body font-medium text-ink hover:bg-ghost-hover"
         >
-          <SquarePen size={16} className="text-ink-2" /> New chat
+          <Plus size={16} className="text-ink-2" /> New
         </button>
         <button
           type="button"

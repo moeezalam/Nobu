@@ -1,4 +1,5 @@
-import { ArrowUp, Lightbulb, Paperclip, Square } from 'lucide-react'
+import { ArrowUp, Lightbulb, Paperclip, Plus, Square } from 'lucide-react'
+import { DropdownMenu } from 'radix-ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { effectiveCapabilities } from '@shared/capabilities'
 import type { ModelCapabilities, ModelRef, Part } from '@shared/types'
@@ -8,10 +9,12 @@ import { useSettings } from '../state/settings'
 import { AttachmentChip } from './AttachmentChip'
 import type { ComposerSlotProps } from './ChatView'
 import { ModelPicker } from './ModelPicker'
-import { cx, IconButton } from './ui'
+import { cx, IconButton, menuContentClass, menuItemClass } from './ui'
 
 const NO_CAPS: ModelCapabilities = { vision: false, tools: false, reasoning: false }
 export const NO_VISION_WARNING = "This model can't read images; it will get a note instead"
+const isMac = () => window.nobu?.app.platform === 'darwin'
+const SHORTCUT_ATTACH = typeof window !== 'undefined' && isMac() ? '⌘U' : 'Ctrl+U'
 
 export function Composer({ chat, parentId, busy, onSent }: ComposerSlotProps) {
   const providers = useProviders((s) => s.views)
@@ -84,6 +87,20 @@ export function Composer({ chat, parentId, busy, onSent }: ComposerSlotProps) {
     }
   }
 
+  const attachRef = useRef(attach)
+  attachRef.current = attach
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = isMac() ? e.metaKey : e.ctrlKey
+      if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'u') {
+        e.preventDefault()
+        void attachRef.current()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   const send = async () => {
     const trimmed = text.trim()
     if ((!trimmed && attachments.length === 0) || sending || busy) return
@@ -150,9 +167,21 @@ export function Composer({ chat, parentId, busy, onSent }: ComposerSlotProps) {
           className="block max-h-[40vh] min-h-[3.25rem] w-full resize-none bg-transparent px-4 pt-3.5 text-prose leading-6 text-ink outline-none placeholder:text-ink-3"
         />
         <div className="flex items-center gap-1 px-2 pb-2">
-          <IconButton label="Attach files" onClick={() => void attach()}>
-            <Paperclip size={17} />
-          </IconButton>
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger asChild>
+              <IconButton label="Add files and more" tooltip={false} className="data-[state=open]:bg-ghost-hover">
+                <Plus size={18} />
+              </IconButton>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content side="top" align="start" sideOffset={6} className={`${menuContentClass} w-64`}>
+                <DropdownMenu.Item onSelect={() => void attach()} className={menuItemClass}>
+                  <Paperclip size={15} className="text-ink-2" /> Add files or photos
+                  <span className="ml-auto text-caption text-ink-3">{SHORTCUT_ATTACH}</span>
+                </DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
           {caps.reasoning && (
             <IconButton
               label={reasoning ? 'Extended thinking: on' : 'Extended thinking: off'}

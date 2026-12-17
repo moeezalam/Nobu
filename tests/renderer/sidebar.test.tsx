@@ -19,6 +19,13 @@ beforeEach(() => {
 })
 
 describe('Sidebar', () => {
+  test('top actions are "New" and "Search", like the reference sidebar', async () => {
+    installFakeNobu()
+    renderSidebar()
+    expect(screen.getByRole('button', { name: 'New' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Search' })).toBeTruthy()
+  })
+
   test('no Pinned section without pinned chats', async () => {
     installFakeNobu({ summaries: [summary('a', 1)] })
     renderSidebar()
