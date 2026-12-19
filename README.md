@@ -1,8 +1,16 @@
 # Nobu
 
+[![CI](https://github.com/moeezalam/Nobu/actions/workflows/ci.yml/badge.svg)](https://github.com/moeezalam/Nobu/actions/workflows/ci.yml)
+
 Nobu is an open-source desktop chat app that works with any model: cloud APIs
 (Anthropic, OpenAI, Google, OpenRouter, any OpenAI-compatible service) or local
 models (Ollama, LM Studio). MIT licensed.
+
+## Download
+
+Windows x64 builds are on the [latest release](https://github.com/moeezalam/Nobu/releases/latest):
+`Nobu-Setup-<version>.exe` installs Nobu, `Nobu-<version>-portable.exe` runs without installing.
+The builds are not code-signed, so Windows SmartScreen may warn on first run.
 
 ## Develop
 
@@ -21,6 +29,7 @@ was skipped; run `node node_modules/electron/install.js`.
 | `npm run typecheck` | TypeScript checks for main and renderer |
 | `npm run build` | Production build into `out/` |
 | `npm run e2e` | Build, then drive the real app with Playwright |
+| `npm run dist:win` | Build the Windows installer and portable app into `dist/` |
 
 ## Connecting models
 
